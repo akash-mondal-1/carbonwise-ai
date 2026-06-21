@@ -2,9 +2,11 @@ import React from 'react';
 import Layout from '../components/Layout';
 import { useForm } from 'react-hook-form';
 import { useRouter } from 'next/router';
-import { UserInputs, DashboardData } from '../utils/types';
+import { UserInputs } from '../utils/types';
 import { calculateCarbonFootprint } from '../utils/calculator';
 import { generatePlanner } from '../utils/recommendations';
+import { VALIDATION_LIMITS } from '../utils/constants';
+import { useCarbonData } from '../hooks/useCarbonData';
 
 export default function Calculator() {
   const { register, handleSubmit, reset, formState: { errors } } = useForm<UserInputs>({
@@ -22,31 +24,19 @@ export default function Calculator() {
     }
   });
   const router = useRouter();
+  const { data: savedData, isLoaded, saveData } = useCarbonData();
 
   React.useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('carbonData');
-      if (saved) {
-        try {
-          const parsedData: DashboardData = JSON.parse(saved);
-          reset(parsedData.inputs);
-        } catch (e) {
-          console.error('Failed to parse saved data', e);
-        }
-      }
+    if (isLoaded && savedData) {
+      reset(savedData.inputs);
     }
-  }, [reset]);
+  }, [isLoaded, savedData, reset]);
 
   const onSubmit = (data: UserInputs) => {
     const result = calculateCarbonFootprint(data);
     const planner = generatePlanner(data);
-    const updatedAt = new Date().toISOString();
-    
-    if (typeof window !== 'undefined') {
-      const dashboardData: DashboardData = { inputs: data, result, planner, updatedAt };
-      localStorage.setItem('carbonData', JSON.stringify(dashboardData));
-      router.push('/dashboard');
-    }
+    saveData(data, result, planner);
+    router.push('/dashboard');
   };
 
   return (
@@ -62,16 +52,18 @@ export default function Calculator() {
             <h2 className="text-xl font-bold text-emerald-700 border-b border-emerald-100 pb-2 mb-4">1. Transportation</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="carTravelKm">
-                  Daily car travel (km)
-                </label>
-                <input
-                  id="carTravelKm"
-                  type="number"
-                  {...register('carTravelKm', { required: true, min: 0, valueAsNumber: true })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-colors"
+                <label className="block text-sm font-semibold text-gray-700 mb-2">Daily Car Travel (km)</label>
+                <input 
+                  type="number" 
+                  {...register('carTravelKm', { 
+                    required: "Required", 
+                    min: { value: 0, message: "Cannot be negative" },
+                    max: { value: VALIDATION_LIMITS.CAR_KM_MAX, message: `Max ${VALIDATION_LIMITS.CAR_KM_MAX}` }
+                  })} 
+                  className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-emerald-500 focus:border-transparent outline-none transition-all"
+                  aria-invalid={errors.carTravelKm ? "true" : "false"}
                 />
-                {errors.carTravelKm && <span className="text-red-500 text-xs">Valid positive number required</span>}
+                {errors.carTravelKm && <p className="text-red-500 text-sm mt-1">{errors.carTravelKm.message}</p>}
               </div>
 
               <div>
@@ -111,29 +103,33 @@ export default function Calculator() {
             <h2 className="text-xl font-bold text-yellow-600 border-b border-yellow-100 pb-2 mb-4">2. Energy Usage</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="electricityKwh">
-                  Monthly electricity consumption (kWh)
-                </label>
-                <input
-                  id="electricityKwh"
-                  type="number"
-                  {...register('electricityKwh', { required: true, min: 0, valueAsNumber: true })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-colors"
+                <label className="block text-sm font-semibold text-gray-700 mb-2">Monthly Electricity (kWh)</label>
+                <input 
+                  type="number" 
+                  {...register('electricityKwh', { 
+                    required: "Required", 
+                    min: { value: 0, message: "Cannot be negative" },
+                    max: { value: VALIDATION_LIMITS.ELEC_KWH_MAX, message: `Max ${VALIDATION_LIMITS.ELEC_KWH_MAX}` }
+                  })} 
+                  className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-emerald-500 focus:border-transparent outline-none transition-all"
+                  aria-invalid={errors.electricityKwh ? "true" : "false"}
                 />
-                {errors.electricityKwh && <span className="text-red-500 text-xs">Valid positive number required</span>}
+                {errors.electricityKwh && <p className="text-red-500 text-sm mt-1">{errors.electricityKwh.message}</p>}
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="acUsageHours">
-                  AC usage hours (daily)
-                </label>
-                <input
-                  id="acUsageHours"
-                  type="number"
-                  {...register('acUsageHours', { required: true, min: 0, max: 24, valueAsNumber: true })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-colors"
+                <label className="block text-sm font-semibold text-gray-700 mb-2">Daily AC Usage (hours)</label>
+                <input 
+                  type="number" 
+                  {...register('acUsageHours', { 
+                    required: "Required", 
+                    min: { value: 0, message: "Cannot be negative" },
+                    max: { value: VALIDATION_LIMITS.AC_HOURS_MAX, message: `Max ${VALIDATION_LIMITS.AC_HOURS_MAX}` }
+                  })} 
+                  className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-emerald-500 focus:border-transparent outline-none transition-all"
+                  aria-invalid={errors.acUsageHours ? "true" : "false"}
                 />
-                {errors.acUsageHours && <span className="text-red-500 text-xs">Must be between 0 and 24</span>}
+                {errors.acUsageHours && <p className="text-red-500 text-sm mt-1">{errors.acUsageHours.message}</p>}
               </div>
 
               <div className="flex items-center mt-6">
@@ -191,16 +187,18 @@ export default function Calculator() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="flightsPerYear">
-                  Flights per year
-                </label>
-                <input
-                  id="flightsPerYear"
-                  type="number"
-                  {...register('flightsPerYear', { required: true, min: 0, valueAsNumber: true })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-emerald-500 focus:border-emerald-500 outline-none transition-colors"
+                <label className="block text-sm font-semibold text-gray-700 mb-2">Flights per year</label>
+                <input 
+                  type="number" 
+                  {...register('flightsPerYear', { 
+                    required: "Required", 
+                    min: { value: 0, message: "Cannot be negative" },
+                    max: { value: VALIDATION_LIMITS.FLIGHTS_MAX, message: `Max ${VALIDATION_LIMITS.FLIGHTS_MAX}` }
+                  })} 
+                  className="w-full border border-gray-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-emerald-500 focus:border-transparent outline-none transition-all"
+                  aria-invalid={errors.flightsPerYear ? "true" : "false"}
                 />
-                {errors.flightsPerYear && <span className="text-red-500 text-xs">Valid positive number required</span>}
+                {errors.flightsPerYear && <p className="text-red-500 text-sm mt-1">{errors.flightsPerYear.message}</p>}
               </div>
 
               <div>

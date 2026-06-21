@@ -6,7 +6,7 @@ interface PlannerViewProps {
   planner: PlannerResult;
 }
 
-export default function PlannerView({ planner }: PlannerViewProps) {
+const PlannerView = React.memo(function PlannerView({ planner }: PlannerViewProps) {
   return (
     <div className="bg-white p-6 rounded-xl shadow-sm border border-gray-100">
       <div className="mb-6">
@@ -36,4 +36,6 @@ export default function PlannerView({ planner }: PlannerViewProps) {
       </div>
     </div>
   );
-}
+});
+
+export default PlannerView;

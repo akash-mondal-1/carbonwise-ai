@@ -1,17 +1,26 @@
 import { UserInputs, Recommendation, PlannerResult, WeeklyPlan } from './types';
+import { EMISSION_FACTORS } from './constants';
+import { validateInputs } from './validation';
 
-export const generateRecommendations = (inputs: UserInputs): Recommendation[] => {
+/**
+ * Generates personalized carbon reduction recommendations.
+ * 
+ * @param {UserInputs} rawInputs - The user's form inputs.
+ * @returns {Recommendation[]} Array of targeted recommendations.
+ */
+export const generateRecommendations = (rawInputs: UserInputs): Recommendation[] => {
+  const inputs = validateInputs(rawInputs);
   const recs: Recommendation[] = [];
 
   // Transportation
   if (inputs.carTravelKm > 10) {
-    const dailySaved = inputs.carTravelKm * 0.3; // say 30% reduction by replacing with bike
+    const dailySaved = inputs.carTravelKm * 0.3; // 30% reduction by replacing with bike
     recs.push({
       id: 'trans-1',
       category: 'transportation',
       title: 'Cycle or Walk for Short Trips',
-      description: `If you replace 3 car trips per week with cycling, your emissions could reduce by approximately ${Math.round(dailySaved * 52 * 0.2)} kg CO2 annually.`,
-      potentialSavings: Math.round(dailySaved * 52 * 0.2)
+      description: `If you replace 3 car trips per week with cycling, your emissions could reduce by approximately ${Math.round(dailySaved * 52 * EMISSION_FACTORS.CAR_CO2_PER_KM)} kg CO2 annually.`,
+      potentialSavings: Math.round(dailySaved * 52 * EMISSION_FACTORS.CAR_CO2_PER_KM)
     });
   }
 
@@ -32,17 +41,18 @@ export const generateRecommendations = (inputs: UserInputs): Recommendation[] =>
       category: 'energy',
       title: 'Switch to Renewable Energy',
       description: 'Switching to a renewable electricity provider or installing solar panels may reduce your footprint significantly.',
-      potentialSavings: Math.round(inputs.electricityKwh * 0.4 * 12 * 0.8)
+      potentialSavings: Math.round(inputs.electricityKwh * EMISSION_FACTORS.ELECTRICITY_CO2_PER_KWH * EMISSION_FACTORS.MONTHS_IN_YEAR * 0.8)
     });
   }
 
   if (inputs.acUsageHours > 2) {
+    const potentialSavings = Math.round(2 * EMISSION_FACTORS.AC_KW_USAGE * EMISSION_FACTORS.ELECTRICITY_CO2_PER_KWH * EMISSION_FACTORS.DAYS_IN_YEAR);
     recs.push({
       id: 'energy-2',
       category: 'energy',
       title: 'Reduce AC Usage',
-      description: `Reducing AC usage by 2 hours daily could save ${Math.round(2 * 1.5 * 0.4 * 365)} kg CO2 annually.`,
-      potentialSavings: Math.round(2 * 1.5 * 0.4 * 365)
+      description: `Reducing AC usage by 2 hours daily could save ${potentialSavings} kg CO2 annually.`,
+      potentialSavings
     });
   }
 
@@ -89,17 +99,20 @@ export const generateRecommendations = (inputs: UserInputs): Recommendation[] =>
   return recs;
 };
 
+/**
+ * Generates a 30-day actionable plan based on recommendations.
+ * 
+ * @param {UserInputs} inputs - The user's form inputs.
+ * @returns {PlannerResult} A structured 4-week plan and projected savings.
+ */
 export const generatePlanner = (inputs: UserInputs): PlannerResult => {
   const plan: WeeklyPlan[] = [];
-  let projectedSavings = 0;
-
   const recs = generateRecommendations(inputs);
   
   // Sort by potential savings to prioritize the most impactful actions
   recs.sort((a, b) => b.potentialSavings - a.potentialSavings);
 
-  const totalPossible = recs.reduce((acc, r) => acc + r.potentialSavings, 0);
-  projectedSavings = totalPossible;
+  const projectedSavings = recs.reduce((acc, r) => acc + r.potentialSavings, 0);
 
   // Week 1
   plan.push({
@@ -138,8 +151,5 @@ export const generatePlanner = (inputs: UserInputs): PlannerResult => {
     ]
   });
 
-  return {
-    plan,
-    projectedSavings
-  };
+  return { plan, projectedSavings };
 };

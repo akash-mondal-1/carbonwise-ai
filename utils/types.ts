@@ -55,9 +55,27 @@ export interface PlannerResult {
   projectedSavings: number;
 }
 
+export interface HistoryEntry {
+  id: string;
+  date: string;
+  score: number;
+}
+
+export interface UserGoal {
+  targetReductionPercentage: number;
+  baseScore: number;
+  targetScore: number;
+  dateSet: string;
+}
+
+export type BadgeType = 'Eco Beginner' | 'Green Commuter' | 'Climate Champion' | 'Renewable Energy Advocate' | 'Zero Waste Hero';
+
 export interface DashboardData {
   inputs: UserInputs;
   result: CarbonResult;
   planner: PlannerResult;
   updatedAt: string;
+  history: HistoryEntry[];
+  goal: UserGoal | null;
+  badges: BadgeType[];
 }

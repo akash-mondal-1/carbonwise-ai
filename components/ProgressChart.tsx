@@ -15,7 +15,7 @@ interface ProgressChartProps {
   result: CarbonResult;
 }
 
-export default function ProgressChart({ result }: ProgressChartProps) {
+const ProgressChart = React.memo(function ProgressChart({ result }: ProgressChartProps) {
   // We'll compare user breakdown to an estimated "Global Average" for reference
   const data = [
     {
@@ -69,4 +69,6 @@ export default function ProgressChart({ result }: ProgressChartProps) {
       </div>
     </div>
   );
-}
+});
+
+export default ProgressChart;

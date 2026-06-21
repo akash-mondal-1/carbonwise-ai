@@ -1,46 +1,51 @@
 import { UserInputs, CarbonResult, ImpactLevel } from './types';
+import { EMISSION_FACTORS, IMPACT_THRESHOLDS } from './constants';
+import { validateInputs } from './validation';
 
-export const calculateCarbonFootprint = (inputs: UserInputs): CarbonResult => {
+/**
+ * Calculates the total carbon footprint and impact level based on user inputs.
+ * 
+ * @param {UserInputs} rawInputs - The raw inputs from the user form.
+ * @returns {CarbonResult} The calculated carbon footprint score and breakdown.
+ */
+export const calculateCarbonFootprint = (rawInputs: UserInputs): CarbonResult => {
+  const inputs = validateInputs(rawInputs);
+
   // 1. Transportation
-  // Average car emits ~0.2 kg CO2 per km. Multiply by 365 for annual.
-  let transportScore = inputs.carTravelKm * 0.2 * 365;
+  let transportScore = inputs.carTravelKm * EMISSION_FACTORS.CAR_CO2_PER_KM * EMISSION_FACTORS.DAYS_IN_YEAR;
   
-  if (inputs.publicTransport === 'occasionally') transportScore += 150;
-  if (inputs.publicTransport === 'frequently') transportScore += 400;
+  if (inputs.publicTransport === 'occasionally') transportScore += EMISSION_FACTORS.PUBLIC_TRANSPORT_OCCASIONAL;
+  if (inputs.publicTransport === 'frequently') transportScore += EMISSION_FACTORS.PUBLIC_TRANSPORT_FREQUENT;
 
   // 2. Energy Usage
-  // Average electricity emission factor ~0.4 kg CO2 per kWh. Monthly * 12.
-  let electricityScore = inputs.electricityKwh * 0.4 * 12;
-  // AC usage approx 1.5 kW.
-  let acScore = inputs.acUsageHours * 1.5 * 0.4 * 365; 
+  const electricityScore = inputs.electricityKwh * EMISSION_FACTORS.ELECTRICITY_CO2_PER_KWH * EMISSION_FACTORS.MONTHS_IN_YEAR;
+  const acScore = inputs.acUsageHours * EMISSION_FACTORS.AC_KW_USAGE * EMISSION_FACTORS.ELECTRICITY_CO2_PER_KWH * EMISSION_FACTORS.DAYS_IN_YEAR; 
 
   let energyScore = electricityScore + acScore;
   if (inputs.renewableEnergy) {
-    energyScore *= 0.2; // 80% reduction if using renewable energy
+    energyScore *= EMISSION_FACTORS.RENEWABLE_ENERGY_MULTIPLIER;
   }
 
   // 3. Food Habits
-  let foodScore = 0;
-  if (inputs.dietType === 'vegetarian') foodScore = 1500;
-  else if (inputs.dietType === 'mixed') foodScore = 2500;
-  else if (inputs.dietType === 'heavy_meat') foodScore = 3500;
+  let foodScore = EMISSION_FACTORS.DIET_MIXED; // Default
+  if (inputs.dietType === 'vegetarian') foodScore = EMISSION_FACTORS.DIET_VEGETARIAN;
+  else if (inputs.dietType === 'heavy_meat') foodScore = EMISSION_FACTORS.DIET_HEAVY_MEAT;
 
   // 4. Lifestyle
-  let lifestyleScore = inputs.flightsPerYear * 500; // 500 kg per short-medium flight
+  let lifestyleScore = inputs.flightsPerYear * EMISSION_FACTORS.FLIGHT_CO2_PER_TRIP;
   
-  if (inputs.onlineShopping === 'occasionally') lifestyleScore += 100;
-  if (inputs.onlineShopping === 'frequently') lifestyleScore += 300;
+  if (inputs.onlineShopping === 'occasionally') lifestyleScore += EMISSION_FACTORS.SHOPPING_OCCASIONAL;
+  if (inputs.onlineShopping === 'frequently') lifestyleScore += EMISSION_FACTORS.SHOPPING_FREQUENT;
 
-  if (inputs.recycling === 'none') lifestyleScore += 200;
-  if (inputs.recycling === 'occasionally') lifestyleScore += 50;
-  // frequently = 0 additional penalty
+  if (inputs.recycling === 'none') lifestyleScore += EMISSION_FACTORS.RECYCLING_NONE;
+  if (inputs.recycling === 'occasionally') lifestyleScore += EMISSION_FACTORS.RECYCLING_OCCASIONAL;
 
   const totalScore = transportScore + energyScore + foodScore + lifestyleScore;
 
   let impactLevel: ImpactLevel = 'Medium Impact';
-  if (totalScore < 4000) {
+  if (totalScore < IMPACT_THRESHOLDS.LOW) {
     impactLevel = 'Low Impact';
-  } else if (totalScore > 8000) {
+  } else if (totalScore > IMPACT_THRESHOLDS.HIGH) {
     impactLevel = 'High Impact';
   }
 

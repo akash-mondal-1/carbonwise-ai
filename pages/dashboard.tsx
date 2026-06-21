@@ -1,43 +1,55 @@
-import React, { useEffect, useState } from 'react';
+import React, { useMemo } from 'react';
 import Layout from '../components/Layout';
 import DashboardCards from '../components/DashboardCards';
-import ProgressChart from '../components/ProgressChart';
 import RecommendationList from '../components/RecommendationList';
 import PlannerView from '../components/PlannerView';
 import DailyTip from '../components/DailyTip';
-import { DashboardData } from '../utils/types';
+import Badges from '../components/Badges';
+import GoalTracker from '../components/GoalTracker';
+import { useCarbonData } from '../hooks/useCarbonData';
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
+import { Recommendation, WeeklyPlan } from '../utils/types';
+import { generateRecommendations } from '../utils/recommendations';
+
+// Lazy load chart components for performance
+const ProgressChart = dynamic(() => import('../components/ProgressChart'), { ssr: false });
+const HistoryChart = dynamic(() => import('../components/HistoryChart'), { ssr: false });
 
 export default function Dashboard() {
-  const [data, setData] = useState<DashboardData | null>(null);
+  const { data, isLoaded, setGoal, resetData } = useCarbonData();
 
-  useEffect(() => {
-    const saved = localStorage.getItem('carbonData');
-    if (saved) {
-      try {
-        setData(JSON.parse(saved));
-      } catch (e) {
-        console.error("Could not parse saved data", e);
-      }
-    }
-  }, []);
+  const inputs = data?.inputs;
+  const recommendations = useMemo(() => {
+    if (!inputs) return [];
+    return generateRecommendations(inputs);
+  }, [inputs]);
+
+  if (!isLoaded) {
+    return (
+      <Layout title="Dashboard | CarbonWise AI">
+        <div className="flex items-center justify-center min-h-[60vh]">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600"></div>
+        </div>
+      </Layout>
+    );
+  }
 
   if (!data) {
     return (
       <Layout title="Dashboard | CarbonWise AI">
         <div className="text-center py-20">
-          <h2 className="text-2xl font-bold text-gray-800 mb-4">No Data Found</h2>
-          <p className="text-gray-600 mb-8">Please complete the calculator first to see your dashboard.</p>
-          <Link href="/calculator" className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-6 rounded-lg transition-colors">
-            Go to Calculator
+          <h1 className="text-3xl font-bold text-gray-900 mb-4">No data found</h1>
+          <p className="text-gray-600 mb-8">Please calculate your footprint first to view your dashboard.</p>
+          <Link href="/calculator" className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 px-8 rounded-full transition-all">
+            Calculate Now
           </Link>
         </div>
       </Layout>
     );
   }
 
-  const { result, planner, inputs, updatedAt } = data;
-  const recommendations = require('../utils/recommendations').generateRecommendations(inputs);
+  const { result, planner, updatedAt, history, goal, badges } = data;
 
   const handleExport = () => {
     let report = `CarbonWise AI - Sustainability Report\n`;
@@ -48,12 +60,12 @@ export default function Dashboard() {
     report += `Projected Potential Savings: ${planner.projectedSavings.toLocaleString()} kg CO2/yr\n\n`;
 
     report += `--- RECOMMENDATIONS ---\n`;
-    recommendations.forEach((r: any, idx: number) => {
+    recommendations.forEach((r: Recommendation, idx: number) => {
       report += `${idx + 1}. ${r.title}\n   ${r.description}\n   Potential Savings: ${r.potentialSavings} kg CO2/yr\n\n`;
     });
 
     report += `--- 30-DAY PLAN ---\n`;
-    planner.plan.forEach((p: any) => {
+    planner.plan.forEach((p: WeeklyPlan) => {
       report += `Week ${p.week}:\n`;
       p.tasks.forEach((t: string) => {
         report += ` - ${t}\n`;
@@ -74,7 +86,7 @@ export default function Dashboard() {
 
   const handleReset = () => {
     if (confirm("Are you sure you want to reset all data?")) {
-      localStorage.removeItem('carbonData');
+      resetData();
       window.location.href = '/calculator';
     }
   };
@@ -99,6 +111,8 @@ export default function Dashboard() {
       </div>
 
       <DailyTip />
+      <Badges badges={badges} />
+      <GoalTracker goal={goal} onSetGoal={setGoal} currentScore={result.score} />
 
       <DashboardCards 
         score={result.score} 
@@ -108,10 +122,11 @@ export default function Dashboard() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
         <ProgressChart result={result} />
-        <RecommendationList recommendations={recommendations} />
+        {history && history.length > 1 && <HistoryChart history={history} />}
       </div>
 
-      <div className="mb-8">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-12">
+        <RecommendationList recommendations={recommendations} />
         <PlannerView planner={planner} />
       </div>
       

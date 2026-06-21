@@ -24,7 +24,7 @@ const TIPS = [
   "Plant a tree or start a small garden to absorb CO2."
 ];
 
-export default function DailyTip() {
+const DailyTip = React.memo(function DailyTip() {
   const [tipOfDay, setTipOfDay] = useState<string>('');
 
   useEffect(() => {
@@ -33,6 +33,7 @@ export default function DailyTip() {
     // A simple hash of the date (Year, Month, Date)
     const dateNum = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
     const index = dateNum % TIPS.length;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setTipOfDay(TIPS[index]);
   }, []);
 
@@ -49,4 +50,6 @@ export default function DailyTip() {
       </div>
     </div>
   );
-}
+});
+
+export default DailyTip;
